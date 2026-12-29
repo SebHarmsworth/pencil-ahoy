@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), view=$('section'), nav=$('nav')
-const tabs=['Learn','Explore','Create','Challenge','Sketchbook','Paint']
+const tabs=['Learn','Explore','Create','Challenge','Sketchbook','Paint','Colour']
 const tones=['#f2e6cd','#e7edda','#dbeaf0','#f6dfd1','#f3dedb']
 const palette=['#293842','#8b5844','#d96035','#edaa43','#648451','#36888b','#436ca2','#95548d']
 let db,applyPaint,book={},page,doc,stroke,redo=[],brush,colour,width,layer,trace,day
@@ -70,6 +70,7 @@ function go(tab){
  const daily=tab==='Challenge'
  const i=daily?(saved.find(d=>d.date===day&&!drillInfo.has(d.i))?.i??today):(course.find(id=>!completed(id))??course[0])
  if(tab==='Paint'){paintShelf();scrollTo(0,0);return}
+ if(tab==='Colour'){colourShelf();scrollTo(0,0);return}
  if(tab==='Create')return start(-1)
  if(tab==='Sketchbook'){
  view.innerHTML='<h2>My sketchbook</h2><p>Select a page to reopen it. Your drawings are kept in this browser only.</p>'+backupBar()+(saved.length?'<div class="grid">'+saved.map(d=>'<button class="card" data-id="'+d.id+'"><img alt="" src="'+d.thumb+'"><div><span>'+(d.done?'Completed':'Draft')+' · '+niceDate(d.date||d.time)+'</span><h3>'+title(d)+'</h3></div></button>').join('')+'</div>':'<button class="primary" onclick="go(\'Create\')">Start a sketch</button>')

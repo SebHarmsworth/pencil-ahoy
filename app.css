@@ -492,3 +492,50 @@ button{-webkit-tap-highlight-color:transparent}
  .work .studioBar,.brushDock .tools#pens{grid-template-columns:repeat(8,minmax(0,1fr))}
  .toolbox .toolIcon{font-size:9px;letter-spacing:-.04em}
 }
+/* Paint by colours */
+.cbnIntro{margin:4px 0 14px}
+.cbn{padding-top:8px;scroll-margin-top:0}
+.cbnTop{flex-wrap:nowrap;gap:10px;margin-bottom:8px}
+.cbnTop h2{margin:0;font-size:22px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbnBody{display:flex;flex-direction:column;gap:8px}
+.cbnStage{display:flex;justify-content:center;min-width:0}
+.cbnFrame{overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #14395133;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cbnFrame:focus-visible{outline:3px solid #143951;outline-offset:2px}
+.cbnFrame svg{max-width:none;height:auto}
+.cbnNumbers{pointer-events:none}
+.cbnNumbers text{text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif;font-weight:650;fill:#304653;stroke:#fff;stroke-width:3px;stroke-opacity:.85;paint-order:stroke}
+.cbnRing{fill:none;stroke:#d8351f;stroke-width:5;pointer-events:none}
+.cbnRing[hidden],.cbnSize[hidden]{display:none}
+.cbnTools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.cbnTools button{min-width:46px;min-height:44px;padding:8px 13px;background:#fff}
+.cbnSize{display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;margin-top:6px}
+.cbnSize input{width:190px;min-height:32px}
+.cbnColours{display:grid;grid-template-columns:repeat(auto-fit,48px);gap:7px;justify-content:center;margin-top:8px}
+.cbnColours button{position:relative;width:48px;min-height:48px;height:48px;padding:0;border-radius:50%;background:var(--c);color:#143951;border:2px solid #fff;box-shadow:0 0 0 1px #14395155}
+.cbnColours button.pale{color:#fff}
+.cbnColours button.on{box-shadow:0 0 0 4px #143951}
+.cbnColours b{font-size:18px}
+.cbnColours i{position:absolute;right:-5px;bottom:-4px;min-width:20px;padding:0 4px;border-radius:10px;background:#fff;color:#143951;font:700 11px/17px system-ui;box-shadow:0 0 0 1px #14395144;text-align:center}
+.cbnTip{min-height:21px;margin:9px auto 2px;font-size:14px;line-height:21px;text-align:center;max-width:none}
+.cbnMore{font-size:14px;text-align:center;padding-bottom:12px}
+.cbnMore summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:600}
+.cbnMore button{margin:3px}
+.cbnEnd{background:#e6eee4;border-radius:14px;padding:12px 14px;margin-bottom:8px;text-align:center}
+.cbnEnd h3{margin:3px 0}
+.cbnEnd p{margin:4px auto 10px;font-size:15px}
+.cbnEnd button{margin:3px}
+.cbnBody.wide{flex-direction:row;align-items:flex-start;justify-content:center;gap:16px}
+.cbnBody.wide .cbnStage{flex:1}
+.cbnBody.wide .cbnSide{width:284px;flex:none;max-height:calc(100dvh - 66px);overflow-y:auto;padding:4px 6px}
+@media(max-width:560px){header nav{grid-template-columns:repeat(4,1fr)}.cbnTop h2{font-size:19px}.cbnTools{gap:4px}.cbnTools button{min-width:42px;padding:8px 10px}.cbnColours{grid-template-columns:repeat(auto-fit,43px);gap:6px}.cbnColours button{width:43px;height:43px;min-height:43px}}
+@media(prefers-reduced-motion:no-preference){.cbnRing{animation:cbnPulse 1s ease-in-out 4}@keyframes cbnPulse{50%{stroke-width:11;opacity:.6}}}
+
+/* Detailed pictures, painted by hand */
+.cbnGrid .card img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:50% 40%}
+.cbnPaper{position:relative;background:#fff}
+.cbnPaper>*{display:block;width:100%;height:auto}
+.cbnPaper>*+*{position:absolute;inset:0;height:100%}
+.cbnFrame .cbnPaper svg{max-width:none;height:100%}
+.cbnLines{pointer-events:none}
+.cbnLines path{fill:none;stroke:#506878;stroke-width:1;vector-effect:non-scaling-stroke;stroke-opacity:.6}
+.cbn.whole .cbnLines path{stroke-opacity:0}

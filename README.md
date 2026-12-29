@@ -21,6 +21,7 @@ Can't draw a boat? Good. Neither could anyone, once.
 - ✏️ **100 lessons**, from a first rectangle upwards, with an outline to trace when you want one.
 - 🔎 **1,000 subjects** to draw, each in small steps.
 - 🎨 **100 landscape paintings**, built up a layer at a time with eight painting brushes.
+- 🌼 **100 paint by colours pictures** of UK wild flowers and landscapes, each with hundreds of areas to brush in by hand.
 - ▶️ **Show me** plays each step on your own paper, then gets out of the way.
 - 📒 **A sketchbook** that stays on your device, with a one-file backup.
 

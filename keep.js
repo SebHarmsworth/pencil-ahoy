@@ -54,17 +54,19 @@ function askToKeep(){
  try{navigator.storage?.persist?.().catch(()=>{})}catch{}
 }
 function backupBar(){
- return '<div class="backup"><p><b>Keep a backup.</b> Safari can clear drawings if you have not used the app for a week. A backup file brings every page back, still editable, on this device or another.</p><div><button id="saveBackup">Back up sketchbook</button> <button id="openBackup">Restore a backup</button><input id="backupFile" type="file" accept=".json,application/json" aria-label="Choose a backup file" hidden></div><p id="backupStatus" role="status"></p></div>'
+ return '<div class="backup"><p><b>Keep a backup.</b> Safari can clear drawings if you have not used the app for a week. A backup file brings every page and paint by colours picture back, still editable, on this device or another.</p><div><button id="saveBackup">Back up sketchbook</button> <button id="openBackup">Restore a backup</button><input id="backupFile" type="file" accept=".json,application/json" aria-label="Choose a backup file" hidden></div><p id="backupStatus" role="status"></p></div>'
 }
 function wireBackup(){
  const say=text=>{const el=$('#backupStatus');if(el)el.textContent=text}
- $('#saveBackup').disabled=!Object.keys(book).length
+ const paints=detailBook.begun().length
+ $('#saveBackup').disabled=!Object.keys(book).length&&!paints
  $('#saveBackup').onclick=async()=>{
  const pages=Object.values(book)
- const blob=new Blob([JSON.stringify({app:'learn-to-draw',version:1,saved:new Date().toISOString(),pages})],{type:'application/json'})
  try{
+ const paint=await detailBook.pack(),n=Object.keys(paint).length
+ const blob=new Blob([JSON.stringify({app:'learn-to-draw',version:1,saved:new Date().toISOString(),pages,paint})],{type:'application/json'})
  await saveFile(blob,'Sketchbook backup '+dateKey()+'.json')
- say(pages.length+(pages.length===1?' page':' pages')+' in the backup. Keep the file somewhere safe.')
+ say(pages.length+(pages.length===1?' page':' pages')+(n?' and '+n+' paint by colours '+(n===1?'picture':'pictures'):'')+' in the backup. Keep the file somewhere safe.')
  }catch{say('The backup was not saved. Please try again.')}
  }
  $('#openBackup').onclick=()=>$('#backupFile').click()
@@ -73,9 +75,9 @@ function wireBackup(){
  e.target.value=''
  if(!file)return
  try{
- const {added,kept,stored}=await restoreBackup(await file.text())
+ const {added,kept,stored,colours}=await restoreBackup(await file.text())
  go('Sketchbook')
- say((added?added+(added===1?' page':' pages')+' restored. ':'Nothing new to restore. ')+(kept?kept+' already here and up to date. ':'')+(stored?'':'This browser could not save them, so keep the backup file.'))
+ say((added?added+(added===1?' page':' pages')+' restored. ':colours?'':'Nothing new to restore. ')+(colours?colours+' paint by colours '+(colours===1?'picture':'pictures')+' restored. ':'')+(kept?kept+' already here and up to date. ':'')+(stored?'':'This browser could not save them, so keep the backup file.'))
  }catch{say('That file is not a sketchbook backup, or it is damaged. Nothing was changed.')}
  }
 }
@@ -99,6 +101,7 @@ async function restoreBackup(text){
  const data=JSON.parse(text)
  if(data?.app!=='learn-to-draw'||data.version!==1||!Array.isArray(data.pages)||!data.pages.every(checkPage))throw Error('backup')
  // Never replace a page that has been worked on since the backup.
+ const sheets=await detailBook.unpack(data.paint)
  const fresh=data.pages.filter(d=>!book[d.id]||book[d.id].time<d.time)
  let stored=!!db
  if(db&&fresh.length)stored=await new Promise(resolve=>{
@@ -109,5 +112,5 @@ async function restoreBackup(text){
  }catch{resolve(false)}
  })
  for(const d of fresh)book[d.id]=d
- return {added:fresh.length,kept:data.pages.length-fresh.length,stored}
+ return {colours:await detailBook.merge(sheets),added:fresh.length,kept:data.pages.length-fresh.length,stored}
 }

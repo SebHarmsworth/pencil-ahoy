@@ -22,7 +22,7 @@ function pinchPaper(view,paper,host){
  if(Math.abs(now.gap-grip.gap)<STILL&&Math.hypot(now.x-grip.x,now.y-grip.y)<STILL)return
  hold();grip.moving=true
  }
- host.setZoom(Math.min(LARGEST,Math.max(SMALLEST,grip.zoom*now.gap/grip.gap)))
+ host.setZoom(Math.min(host.largest||LARGEST,Math.max(SMALLEST,grip.zoom*now.gap/grip.gap)))
  const box=paper.getBoundingClientRect()
  view.scrollLeft+=box.left+grip.u*box.width-now.x
  view.scrollTop+=box.top+grip.v*box.height-now.y
