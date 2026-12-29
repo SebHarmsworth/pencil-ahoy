@@ -271,7 +271,7 @@ aside{scroll-margin-top:10px}
  .studioBar span:empty,.studioBar b:empty{display:none}
  #pigments .tube{width:26px;min-height:30px}
 }
-@media(max-height:500px) and (orientation:landscape){
+@media(min-width:560px) and (min-aspect-ratio:3/2) and (max-height:500px){
  .work:has(aside){display:flex;flex-direction:column;gap:10px}
  .work .desk{display:grid;grid-template-columns:max(264px,calc(133dvh - 106px)) minmax(0,1fr);gap:0 12px;align-items:start;width:100%;padding:8px;box-sizing:border-box}
  .work .toolbox{grid-column:2;grid-row:1}
@@ -423,6 +423,7 @@ button{-webkit-tap-highlight-color:transparent}
  .large-study h3{font-size:18px;margin:2px 0}
 }
 
+/* The strip fits as many buttons across as there is room for, so none ever overlap. */
 /* Tool strip: a picture and a word for every main tool. */
 .toolbox .toolIcon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;flex:0 0 44px;width:44px;min-height:48px;padding:3px 0;font-size:11px;line-height:1.1;border-color:transparent;background:transparent;color:#143951;position:relative}
 .toolbox .toolIcon span{white-space:nowrap}
@@ -443,34 +444,36 @@ button{-webkit-tap-highlight-color:transparent}
 .studioBody details{width:100%}
 .studioBody summary{cursor:pointer;font-weight:650;padding:8px 0}
 .studioBody details .studioSwatches{margin-bottom:6px}
-@media(min-width:360px) and (max-width:600px){.brushDock .tools#inks{flex-wrap:wrap;overflow:visible;padding:2px 0}#stepInk{order:1}#inks input[type=color],#inks label{order:2}#inks input[type=range]{width:74px}}
+@media(min-width:360px) and (max-width:699px){.brushDock .tools#inks{flex-wrap:wrap;overflow:visible;padding:2px 0}#stepInk{order:1}#inks input[type=color],#inks label{order:2}#inks input[type=range]{width:74px}}
 .studioBar :is(span:empty,b:empty){display:none}
 .studioBar>span{padding:0 6px;font-size:12px}
 .layerPick{display:flex;align-items:center;gap:5px;font-size:13px;margin-left:6px}
 #inks label{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:600px){
- .work .studioBar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px}
- .brushDock .tools#pens{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;overflow:visible;padding:0}
+ .work .studioBar{display:grid;grid-template-columns:repeat(auto-fill,minmax(43px,1fr));gap:1px}
+ .brushDock .tools#pens{display:grid;grid-template-columns:repeat(auto-fill,minmax(43px,1fr));gap:1px;overflow:visible;padding:0}
  .toolbox .toolIcon{width:auto;min-width:0;min-height:44px;font-size:10px}
- .brushDock .tools#pens:has([data-tool=Flat]){grid-template-columns:repeat(8,minmax(0,1fr))}
  .studioBar>:is(span,b){grid-column:1/-1}
  .layerPick{grid-column:span 3}
 }
 @media(min-width:700px) and (max-width:1099px) and (orientation:portrait){
- .toolbox .toolIcon{flex:1 0 42px}
+ .toolbox .toolIcon{flex:1 0 44px}
  #inks{gap:4px}
  #inks input[type=range]{width:76px}
  .toolbox:not(.showSettings) #tip{display:block;margin:0 4px 7px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
  #inks:has(#openMix) input[type=range]{width:62px}
  #inks:has(#openMix) .layerPick{font-size:0;gap:0;margin-left:0}
 }
-@media(min-width:601px) and (max-width:959px) and (min-height:501px){
- .work .studioBar{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:1px}
+@media(min-width:601px){
+ /* At most eight across, so there is room for the words in any device's lettering. */
+ .work .studioBar{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(50px,(100% - 21px)/8),1fr));gap:3px}
  .studioBar>:is(span,b){grid-column:1/-1}
- .studioBar .toolIcon{min-width:0;padding-inline:0}
+ .toolbox .studioBar .toolIcon{width:auto;min-width:0;padding-inline:0}
+ /* A brush button grows to fit its name. */
+ .toolbox #pens .toolIcon{flex:0 0 auto;width:auto;min-width:44px;padding-inline:1px}
 }
 @media(orientation:landscape) and (min-width:960px),(orientation:landscape) and (max-height:500px){.colourChart{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.studioBar .toolIcon{letter-spacing:-.02em}
+.toolbox .toolIcon{letter-spacing:-.02em}
 .toolChips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
 .toolChips button[aria-pressed=true]{background:#143951;color:#fff}
 .studioBody .toolSay{color:#143951;font-weight:650;font-size:14px}
@@ -482,3 +485,10 @@ button{-webkit-tap-highlight-color:transparent}
 /* While a tool works on the paper, its button is lit and the brush is not. */
 .work:has(.studioBar :is([data-section='10'],[data-section='11'],[data-section='12'],[data-section='14'])[aria-pressed=true]) #pens .toolIcon.active{background:none;border-color:transparent}
 @media(max-width:600px){.moreGrid{grid-template-columns:1fr 1fr}}
+.toolbox #showMe{letter-spacing:-.045em}
+@media(min-width:568px) and (max-width:767px){.toolbox .brushDock .tools#inks{flex-wrap:wrap;overflow:visible}}
+/* The smallest phones keep eight across, with smaller labels, so the paper still fits below. */
+@media(max-width:359px){
+ .work .studioBar,.brushDock .tools#pens{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .toolbox .toolIcon{font-size:9px;letter-spacing:-.04em}
+}

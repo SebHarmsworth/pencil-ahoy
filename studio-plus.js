@@ -148,13 +148,73 @@ const atelierPlus=(()=>{
  g.transform(q.scaleX/100*(q.flipX?-1:1),0,Math.tan(q.skew*Math.PI/180),q.scaleY/100*(q.flipY?-1:1),0,0)
  g.drawImage(img,-cx,-cy);g.restore()
  }
+ // The soft rim of a line is part line, part whatever was tapped. Swap that second part for the
+ // new colour, so no pale edge is left between a fill and the line around it.
+ function fillRim(target,before,mask,paint,seed){
+ const d=before.data,on=surface(mask).getImageData(0,0,W,H).data,B=paint.data
+ const s=(seed[1]*W+seed[0])*4,open=d[s+3]<128
+ const part=(a,i,j)=>j<3?a[i+j]*a[i+3]/255:a[i+3]
+ const base=[0,1,2,3].map(j=>part(d,s,j))
+ const far=k=>{let n=0;for(let j=0;j<4;j++)n+=(part(d,k*4,j)-base[j])**2;return Math.sqrt(n)}
+ const seen=new Uint8Array(W*H),rim=[];let edge=[]
+ for(let k=0;k<W*H;k++)if(on[k*4+3]>127)seen[k]=1
+ const next=(k,reach)=>{
+ for(const n of [k%W?k-1:-1,k%W<W-1?k+1:-1,k-W,k+W])if(n>=0&&n<W*H&&!seen[n]){
+ const f=far(n)
+ // Only climb towards the middle of the line, never down its other side.
+ if(f<reach)continue
+ seen[n]=1;edge.push([n,f]);rim.push(n)
+ }
+ }
+ for(let k=0;k<W*H;k++)if(on[k*4+3]>127)next(k,0)
+ for(let step=0;step<3;step++){const from=edge;edge=[];for(const [k,f] of from)next(k,f)}
+ // Charcoal and pencil leave pinholes in their grain. Paint goes under those too.
+ if(open)for(const k of [...rim])for(const start of [k-1,k+1,k-W,k+W]){
+ if(start<0||start>=W*H||seen[start]||d[start*4+3]>200)continue
+ const hole=[start];seen[start]=1
+ for(let j=0;j<hole.length;j++)for(const n of [hole[j]-1,hole[j]+1,hole[j]-W,hole[j]+W])if(n>=0&&n<W*H&&!seen[n]&&d[n*4+3]<=200){seen[n]=1;hole.push(n)}
+ // A real gap has open paper in it, at least five spots across. Leave that alone.
+ const clear=n=>{for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)if(!(d[(n+y*W+x)*4+3]<40))return false;return true}
+ if(!hole.some(clear))for(const n of hole)rim.push(n)
+ }
+ if(!rim.length)return
+ const now=target.getImageData(0,0,W,H),o=now.data
+ for(const k of rim){
+ const i=k*4,mix=[]
+ if(open){const rest=1-d[i+3]/255;for(let j=0;j<4;j++)mix[j]=part(d,i,j)+rest*part(B,i,j)}
+ else{
+ // The line's own colour is the one furthest from the old fill close by.
+ let L=k,most=0
+ for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
+ const n=k+y*W+x
+ if(n>=0&&n<W*H&&Math.abs(n%W-k%W)<4){const f=far(n);if(f>most){most=f;L=n}}
+ }
+ if(!most)continue
+ let t=0,off=0
+ for(let j=0;j<4;j++)t+=(part(d,i,j)-base[j])*(part(d,L*4,j)-base[j])/most**2
+ t=Math.min(1,Math.max(0,t))
+ for(let j=0;j<4;j++){const l=part(d,L*4,j);off+=(part(d,i,j)-t*l-(1-t)*base[j])**2;mix[j]=t*l+(1-t)*part(B,i,j)}
+ // Neither line nor old fill: some other colour, so leave it be.
+ if(off>900)continue
+ }
+ const a=mix[3]/255
+ if(!a)continue
+ for(let j=0;j<3;j++)o[i+j]=Math.round(mix[j]/a)
+ o[i+3]=Math.round(mix[3])
+ }
+ target.putImageData(now,0,0)
+ }
  // Raster commands remain in the stroke history. Replaying reconstructs them
  // against the original layer at that point, including on earlier checkpoints.
  function apply(mark,target=layers[mark.layer],wet=wetLayers[mark.layer]){
  const q=mark.operation,mask=maskFor(q.sel),content=sheet(),g=surface(content)
  const rect=bounds(mask)||[0,0,W,H],source=target.canvas
  let remove=false
- if(q.action==='Fill')coating(g,q,rect)
+ let paint=null,before=null
+ if(q.action==='Fill'){
+ coating(g,q,rect)
+ if(q.rim){paint=g.getImageData(0,0,W,H);before=target.getImageData(0,0,W,H)}
+ }
  if(q.action==='Lettering')lettering(g,q)
  if(q.action==='Effect'){adjust(g,source,q);remove=true}
  if(q.action==='Cut')remove=true
@@ -174,6 +234,7 @@ const atelierPlus=(()=>{
  target.save();target.globalAlpha=1;target.globalCompositeOperation='source-over'
  if(remove){target.globalCompositeOperation='destination-out';target.drawImage(mask,0,0);target.globalCompositeOperation='source-over'}
  target.drawImage(content,0,0);target.restore()
+ if(q.rim)fillRim(target,before,mask,paint,q.sel.pts[0])
  if(wet){
  const data=g.getImageData(0,0,W,H).data,cut=remove?surface(mask).getImageData(0,0,W,H).data:null
  for(let j=0;j<wet.length;j++)if(data[4*j+3]||cut?.[4*j+3])wet[j]=0
@@ -238,6 +299,8 @@ const atelierPlus=(()=>{
  if(!workbench.canPaint())return status('Choose a visible, unlocked layer')
  if(stroke)return
  const mark=instruction(action,area)
+ // Drawings saved before this keep looking as they did.
+ if(action==='Fill'&&area?.kind==='Wand'&&area!==sel)mark.operation.rim=true
  let after=null
  if(action==='Transform'){
  // The selection follows its artwork, so a second tap changes the same piece.
