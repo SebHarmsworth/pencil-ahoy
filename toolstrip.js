@@ -18,6 +18,11 @@ const toolIcons=(()=>{
  zoom:'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500 21 21M10.500 8v5M8 10.500h5',
  text:'M5 7V4h14v3M12 4v16M9 20h6',
  more:'M5 12h.01M12 12h.01M19 12h.01',
+ save:'M12 3v11M8 10l4 4 4-4M4 16v4h16v-4',notes:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
+ brushes:'M20 3 10 13M9 13c-3 0-4 2-4 4 0 1-1 2-2 2 2 2 8 2 8-3 0-2-1-3-2-3z',
+ effects:'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v4M17 18h4',flipbook:'M3 6h18v12H3zM7 6v12M17 6v12M3 12h4M17 12h4',
+ timer:'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M9 2h6',planner:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l2 2 5-4',
+ exercises:'M3 17c3-10 6-10 9 0s6 0 9-10',gallery:'M3 7h13v13H3zM7 7V3h14v13h-5M3 16l4-4 5 5',
  settings:'M4 7h9M17 7h3M15 4.800v4.400M4 17h3M11 17h9M9 14.800v4.400'
  }
  // Each brush shows the kind of mark it leaves, in the colour you have chosen.
@@ -43,3 +48,5 @@ const stripTools=[[4,'colours','Colours'],[0,'shapes','Shapes'],[1,'mirror','Mir
 // Ten colour families from light to dark, so nobody has to mix one to follow a lesson.
 const colourChart='ffffff e8d5c0 fbdcc4 f9c6c0 fcd3a2 fdf0a8 cfe3b4 bfe3dd bcd7f0 e3c9ea c3c7c8 c9a27c f2b48c ea8078 f5a76c f7d94c 94bd6a 73bdb5 73a8dc c08fcf 7d858a 8b5844 d98e63 d0402f e5752c edaa43 5a8c3f 2f8a86 3a6cb0 8a4a96 1c2226 4e3024 9c5536 8a1f22 a9481a a87515 2f5428 17524f 1c3566 4a2356'.split(' ').map(c=>'#'+c)
 const colourFamilies=['Grey','Brown','Skin','Red','Orange','Yellow','Green','Teal','Blue','Purple'],colourDepths=['Pale','Light','Strong','Dark']
+// The rest open from More: panel number, picture, what it does.
+const moreTools=[[9,'save','PNG, JPEG, print, replay'],[8,'notes','Title, tags, favourite'],[15,'effects','Blur, brighten, recolour'],[13,'brushes','Airbrush, rake, splatter'],[16,'flipbook','Make a short animation'],[19,'gallery','Keep versions, slideshow'],[18,'exercises','Practise steady lines'],[7,'timer','Timer, streak, journal'],[17,'planner','Queue and bookmark lessons']]

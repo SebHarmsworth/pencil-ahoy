@@ -298,6 +298,11 @@ function edit(d){
  if(level(d.i)||landscapePlans.has(d.i))simpleControls(d)
  const c=$('.paper > canvas')
  let touchStarted=false
+ workbench.dropTouch=early=>{
+ if(!stroke)return true
+ if(!touchStarted||!early)return false
+ cancelStroke();return true
+ }
  c.onpointerdown=e=>{
  if(e.pointerType==='pen'){
  // A palm often lands just before the tip. Drop its mark and let the pen draw.
@@ -312,7 +317,7 @@ function edit(d){
   model:2,grade:$('#grade').selectedIndex,force:$('#pressure').value/100/(1+tilt*.6)}
  if(studio&&oilTools[brush])Object.assign(stroke,{model:3,wet:+$('#wet').value,load:+$('#load').value,angle:+$('#oilAngle').value,second:orientedOil(brush)&&$('#doubleLoad').checked?$('#secondInk').value:null})
  workbench.prepare(stroke)
- redo=[];d.lines.push(stroke);d.done=false;move(e)
+ undone=redo;redo=[];d.lines.push(stroke);d.done=false;move(e)
  }
  c.onpointermove=move
  c.onpointercancel=c.onpointerup=c.onlostpointercapture=e=>{if(stroke?.pointer===e.pointerId)finish()}
@@ -583,7 +588,10 @@ function render(){
  }
  composite();filmStatus()
 }
+// What Redo held before the current mark, in case the mark is dropped.
+let undone=[]
 function cancelStroke(){
+ redo=undone
  doc.lines=doc.lines.filter(line=>line!==stroke)
  $('#markPreview')?.remove();oilState.delete(stroke);stroke=null;render()
 }

@@ -1,17 +1,4 @@
 // The second bank shares page storage and the original undo and replay paths.
-const extraSections=[
- ['Select','Rectangular marquee|Oval selection|Freehand lasso|Connected colour wand|Wand tolerance|Invert selection|Feather selection edges|Outline selected area|Cut away selected paint|Export a cropped cutout'],
- ['Transform','Move a cutout|Stretch or shrink horizontally|Stretch or shrink vertically|Rotate around selection centre|Reflect artwork horizontally|Reflect artwork vertically|Skew a cutout|Leave a duplicate behind|Repeat a transformation|Centre artwork on paper'],
- ['Fills','Flat colour fill|Linear gradient|Radial gradient|Conical gradient|Gradient midpoint|Checkerboard|Diagonal stripes|Halftone dots|Crosshatching|Brick pattern'],
- ['Brush lab','Named brush presets|Airbrush|Rake brush|Ribbon pen|Ink splatter|Stamp spacing|Scatter distance|Random size variation|Hue variation|Pressure response curve'],
- ['Lettering','Multiline text|Font family|Type size|Letter spacing|Line spacing|Text alignment|Text rotation|Outline lettering|Cast text shadow|Speech balloon'],
- ['Effects','Exposure correction|Saturation adjustment|Hue rotation|Colour negative|Posterisation|Pixel mosaic|Gaussian blur|Edge detection|Film grain|Two-colour mapping'],
- ['Flipbook','Capture a frame|Replace a frame|Duplicate a frame|Reorder frames|Set frame duration|Onion skin overlay|Play a frame sequence|Ping-pong playback|Sprite sheet export|Record a silent animation'],
- ['Planner','Search across all courses|Search painting subjects and techniques|Filter by progress|Filter by step count|Bookmark a lesson|Build a practice queue|Reorder the queue|Flag for review|Private lesson notes|Resume the next planned lesson'],
- ['Exercises','Straight-line accuracy|Circle control|Parallel line spacing|Continuous wave rhythm|Spiral spacing|Right-angle turns|Petal contours|Figure-eight crossing|Sawtooth consistency|Perspective ray convergence'],
- ['Portfolio','Named editable checkpoints|Restore a checkpoint as a copy|Before and after slider|Side-by-side studies|Curate a gallery|Arrange gallery order|Caption individual pieces|Contact sheet export|Full-screen slideshow|Download a catalogue']
-]
-studioSections.push(...extraSections)
 const atelierPlus=(()=>{
  const W=1200,H=900
  const sheet=()=>makeCanvas(W,H)
@@ -37,11 +24,15 @@ const atelierPlus=(()=>{
  function flood(ctx,x,y,tolerance){
  const pixels=ctx.getImageData(0,0,W,H).data,hit=new Uint8Array(W*H),todo=new Int32Array(W*H)
  const seed=y*W+x
+ // Weigh colour by how solid it is, so the soft edge of a line counts as empty paper.
+ const base=[0,1,2].map(j=>pixels[seed*4+j]*pixels[seed*4+3]/255);base.push(pixels[seed*4+3])
  let head=0,tail=0
  const visit=k=>{
  if(hit[k])return
  hit[k]=1
- for(let j=0;j<4;j++)if(Math.abs(pixels[k*4+j]-pixels[seed*4+j])>tolerance)return
+ const a=pixels[k*4+3]/255
+ if(Math.abs(pixels[k*4+3]-base[3])>tolerance)return
+ for(let j=0;j<3;j++)if(Math.abs(pixels[k*4+j]*a-base[j])>tolerance)return
  hit[k]=2;todo[tail++]=k
  }
  visit(seed)
@@ -52,10 +43,13 @@ const atelierPlus=(()=>{
  if(k>=W)visit(k-W)
  if(k<W*(H-1))visit(k+W)
  }
+ return runsOf(k=>hit[k]===2)
+ }
+ function runsOf(on){
  const runs=[]
- for(let k=0;k<hit.length;k++)if(hit[k]===2){
+ for(let k=0;k<W*H;k++)if(on(k)){
  const start=k
- while(k%W<W-1&&hit[k+1]===2)k++
+ while(k%W<W-1&&on(k+1))k++
  runs.push(start%W,Math.floor(start/W),k-start+1)
  }
  return new Int32Array(runs)
@@ -149,6 +143,11 @@ const atelierPlus=(()=>{
  })
  g.restore()
  }
+ function place(g,img,q,cx,cy,j=1){
+ g.save();g.translate(cx+q.dx*j,cy+q.dy*j);g.rotate(q.rotation*j*Math.PI/180)
+ g.transform(q.scaleX/100*(q.flipX?-1:1),0,Math.tan(q.skew*Math.PI/180),q.scaleY/100*(q.flipY?-1:1),0,0)
+ g.drawImage(img,-cx,-cy);g.restore()
+ }
  // Raster commands remain in the stroke history. Replaying reconstructs them
  // against the original layer at that point, including on earlier checkpoints.
  function apply(mark,target=layers[mark.layer],wet=wetLayers[mark.layer]){
@@ -168,11 +167,7 @@ const atelierPlus=(()=>{
  const part=clipped(source,mask),[x,y,w,h]=bounds(part)||rect
  const cx=x+w/2,cy=y+h/2
  remove=!q.keep
- for(let j=1;j<=q.copies;j++){
- g.save();g.translate(cx+q.dx*j,cy+q.dy*j);g.rotate(q.rotation*j*Math.PI/180)
- g.transform(q.scaleX/100*(q.flipX?-1:1),0,Math.tan(q.skew*Math.PI/180),q.scaleY/100*(q.flipY?-1:1),0,0)
- g.drawImage(part,-cx,-cy);g.restore()
- }
+ for(let j=1;j<=q.copies;j++)place(g,part,q,cx,cy,j)
  }else{
  g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0)
  }
@@ -213,37 +208,55 @@ const atelierPlus=(()=>{
  mark.left=at-len;g.restore()
  }
  function create(ui){
- const {panel,button,text,input,menu,mount,show,point,ink,download,savePage}=ui
+ const {panel,button,text,input,menu,chips,close,mount,show,point,ink,download,savePage}=ui
  let sel=null,mode='',path,tab,pointer,selectionCanvas,previewTimer,stopPlayback=()=>{}
- const cfg={tolerance:20,blur:0,invert:false,edge:8,dx:0,dy:0,scaleX:100,scaleY:100,rotation:0,flipX:false,flipY:false,skew:0,keep:false,copies:1,
+ const still={dx:0,dy:0,scaleX:100,scaleY:100,rotation:0,skew:0,flipX:false,flipY:false,keep:false,copies:1}
+ const cfg={gap:70,tolerance:20,blur:0,invert:false,edge:8,dx:0,dy:0,scaleX:100,scaleY:100,rotation:0,flipX:false,flipY:false,skew:0,keep:false,copies:1,
  other:'#f9bc65',type:'Solid',angle:35,spacing:30,mid:50,amount:80,effect:'Exposure',words:'Hello',font:'Georgia',size:84,leading:120,tracking:1,align:'Center',tilt:0,outline:0,shadow:false,balloon:false,x:600,y:450}
  const lab={tip:'Off',spacing:12,scatter:0,random:0,hue:0,curve:100}
  const paper=$('.paper')
  const overlay=makeCanvas(W,H)
  overlay.className='plusOverlay'
  const ctx=surface(overlay)
- const hint=()=>{const h=$('#plusStatus');if(h)h.textContent=(lab.tip!=='Off'?lab.tip+' · ':'')+(mode?'On paper · '+mode:sel?'Selection active':'')}
+ const tabMode={11:'Move',12:'Fill',14:'Text'}
+ const hint=()=>{const h=$('#plusStatus');if(h)h.textContent=(lab.tip!=='Off'?lab.tip+' · ':'')+(sel?'Area selected':'')}
  const range=(label,k,min,max,step=1,obj=cfg)=>input(label,'range',obj[k],v=>{obj[k]=v;updatePreview()},min,max,step)
  const toggle=(label,k)=>input(label,'checkbox',cfg[k],v=>{cfg[k]=v;updatePreview()})
+ const pickOne=(label,k,values)=>chips(label,values,cfg[k],v=>{cfg[k]=v;updatePreview()})
  const dropdown=(label,k,values)=>menu(label,values,cfg[k],v=>{cfg[k]=v;updatePreview()})
- const status=msg=>$('#status').textContent=msg
+ // Say it beside the tool as well: the page status can be off the top of the screen.
+ const status=msg=>{$('#status').textContent=msg;const line=panel.querySelector('.toolSay');if(line)line.textContent=msg}
+ const lead=msg=>{const line=text(msg);line.className='toolSay';line.setAttribute('role','status')}
  const selectModes=['Rectangle','Oval','Lasso','Wand']
  const fills=['Solid','Linear','Radial','Conical','Checkerboard','Stripes','Dots','Hatching','Bricks']
  const effects=['Exposure','Saturation','Hue','Negative','Posterise','Mosaic','Blur','Edges','Grain','Duotone']
  const actionFor=k=>({11:'Transform',12:'Fill',14:'Lettering',15:'Effect'})[k]
- function instruction(action){
- return {brush:action,points:[[0,0,1]],layer,operation:{...cfg,action,ink:colour,sel:sel?structuredClone(sel):null,type:action==='Effect'?cfg.effect:cfg.type}}
+ function instruction(action,area=sel){
+ return {brush:action,points:[[0,0,1]],layer,operation:{...cfg,action,ink:colour,sel:area?structuredClone(area):null,type:action==='Effect'?cfg.effect:cfg.type}}
  }
- function commit(action){
+ function commit(action,area=sel){
  if(!workbench.canPaint())return status('Choose a visible, unlocked layer')
  if(stroke)return
- const mark=instruction(action)
+ const mark=instruction(action,area)
+ let after=null
+ if(action==='Transform'){
+ // The selection follows its artwork, so a second tap changes the same piece.
+ const mask=sel&&maskFor(sel),box=bounds(clipped(layers[layer].canvas,maskFor(sel)))
+ if(!box)return status('Nothing to move on this layer')
+ if(mask){
+ const g=surface(sheet());place(g,mask,cfg,box[0]+box[2]/2,box[1]+box[3]/2)
+ const d=g.getImageData(0,0,W,H).data
+ after={kind:'Wand',pts:[[0,0]],runs:runsOf(k=>d[k*4+3]>127),blur:0,invert:false}
+ }
+ }
  apply(mark)
  doc.lines.push(mark);redo=[];doc.done=false
- if(action==='Transform'||action==='Cut'){sel=null;mode='';drawSelection()}
- if(action==='Lettering')mode=''
+ if(action==='Cut'||action==='Transform'){sel=after;cfg.invert=false;cfg.blur=0;drawSelection()}
+ mode=tabMode[tab]||''
  composite();filmStatus();workbench.record();savePage()
- hint();status('Applied · Undo to reverse')
+  hint()
+ if(action==='Transform'){Object.assign(cfg,still);if(tab===11)show(11)}
+ status('Done. Undo takes it back.')
  const preview=panel.querySelector('.plusPreview')
  if(preview)preview.hidden=true
  }
@@ -278,22 +291,42 @@ const atelierPlus=(()=>{
  },110)
  }
  function clear(){sel=null;mode='';cfg.invert=false;drawSelection();hint();updatePreview()}
- function preview(action){
+ function preview(action,label){
  const c=mount('canvas');c.className='plusPreview';c.width=260;c.height=195;c.title='Current layer preview'
- button('Apply '+action.toLowerCase(),()=>commit(action)).className='primary'
- if(sel)button('Deselect',clear)
- text('Preview of '+doc.studio.names[layer]+(sel?' inside your selection.':' on the full layer.')+' Apply to commit. Edited pixels dry. Undo restores the previous paint.')
+ button(label,()=>commit(action)).className='primary'
+ if(sel&&action!=='Transform')button('Deselect',clear)
+ text(sel?'Changes only the area you selected.':'Changes everything on the '+doc.studio.names[layer]+' layer.')
  updatePreview()
+ }
+ // What a second finger has to take back: a half-made selection or a half-made move.
+ let undoTouch=null
+ function drop(early){
+ if(!undoTouch)return true
+ if(!early)return false
+ undoTouch();return true
  }
  function pointerStart(e){
  if(!mode||$('.studioPanel').hidden)return false
  const p=point(e,e.target.getBoundingClientRect()).slice(0,2).map(Math.round)
  p[0]=Math.min(W-1,Math.max(0,p[0]));p[1]=Math.min(H-1,Math.max(0,p[1]))
- if(mode==='Place text'){[cfg.x,cfg.y]=p;updatePreview();mode='';hint();return true}
+ if(mode==='Text'){
+ if(!cfg.words.trim())status('Type some words first')
+ else{[cfg.x,cfg.y]=p;commit('Lettering',null)}
+ return true
+ }
+ if(mode==='Fill'){
+ const area=sel||{kind:'Wand',pts:[p],runs:flood(layers[layer],...p,cfg.gap),blur:0,invert:false}
+ let size=0;if(!sel)for(let k=2;k<area.runs.length;k+=3)size+=area.runs[k]
+ commit('Fill',area)
+ if(size>W*H*.9)status('That filled the whole page. To fill a shape, tap Undo and close any gaps in its outline.')
+ return true
+ }
+ if(mode==='Move'){dragArtwork(e);return true}
  if(mode==='Wand'){
  sel={kind:mode,pts:[p],runs:flood(layers[layer],...p,cfg.tolerance),blur:cfg.blur,invert:cfg.invert}
  mode='';drawSelection();hint();return true
  }
+ const before=sel,shape=mode
  path=[p];pointer=e.pointerId;e.target.setPointerCapture(pointer)
  const moveEvent=ev=>{
  if(pointer!==ev.pointerId)return
@@ -304,57 +337,115 @@ const atelierPlus=(()=>{
  }
  const end=ev=>{
  if(pointer!==ev.pointerId)return
- moveEvent(ev);pointer=null
- e.target.removeEventListener('pointermove',moveEvent);e.target.removeEventListener('lostpointercapture',end)
+ moveEvent(ev);stop()
  mode='';hint()
  }
+ const stop=()=>{
+ pointer=undoTouch=null
+ e.target.removeEventListener('pointermove',moveEvent);e.target.removeEventListener('lostpointercapture',end)
+ }
+ undoTouch=()=>{stop();sel=before;mode=shape;drawSelection();hint()}
  e.target.addEventListener('pointermove',moveEvent)
  e.target.addEventListener('lostpointercapture',end)
  return true
  }
- function selectPanel(f){
- if(f<4)mode=selectModes[f]
- for(const name of selectModes)button(name,()=>{mode=name;hint()})
+ // The artwork itself follows the finger. It becomes one undoable change on letting go.
+ function dragArtwork(e){
+ if(!workbench.canPaint())return status('Choose a visible, unlocked layer')
+ const target=layers[layer],paperCanvas=e.target,mask=maskFor(sel),base=sheet(),rest=sheet()
+ surface(base).drawImage(target.canvas,0,0)
+ const part=clipped(base,mask),r=surface(rest)
+ if(!bounds(part))return status('Nothing to move on this layer. Try another under Layer.')
+ r.drawImage(base,0,0);r.globalCompositeOperation='destination-out';r.drawImage(mask,0,0)
+ const from=point(e,paperCanvas.getBoundingClientRect()),id=e.pointerId
+ let dx=0,dy=0,due=0
+ const paint=(...pieces)=>{
+ target.save();target.globalAlpha=1;target.globalCompositeOperation='source-over';target.clearRect(0,0,W,H)
+ for(const [img,x,y] of pieces)target.drawImage(img,x,y)
+ target.restore();composite()
+ }
+ paperCanvas.setPointerCapture(id);overlay.hidden=true
+ const moving=ev=>{
+ if(ev.pointerId!==id)return
+ const to=point(ev,paperCanvas.getBoundingClientRect())
+ dx=Math.round(to[0]-from[0]);dy=Math.round(to[1]-from[1])
+ due||=requestAnimationFrame(()=>{due=0;paint([rest,0,0],[part,dx,dy])})
+ }
+ const drop=ev=>{
+ if(ev.pointerId!==id)return
+ undoTouch=null
+ cancelAnimationFrame(due);paint([base,0,0]);overlay.hidden=false
+ paperCanvas.removeEventListener('pointermove',moving);paperCanvas.removeEventListener('lostpointercapture',drop)
+ if(dx||dy){Object.assign(cfg,still,{dx,dy});commit('Transform')}
+ }
+ undoTouch=()=>{dx=dy=0;drop({pointerId:id})}
+ paperCanvas.addEventListener('pointermove',moving);paperCanvas.addEventListener('lostpointercapture',drop)
+ }
+ function selectPanel(){
+ if(!sel)mode='Rectangle'
+ lead('Drag round an area on the paper. Then move it, fill it or cut it out.')
+ chips('Select with',selectModes,mode,name=>{mode=name;hint()},{Rectangle:'Box',Lasso:'Draw round it',Wand:'Same colour'})
+ button('Move it',()=>sel?show(11):status('Select an area first'));button('Fill it',()=>sel?show(12):status('Select an area first'))
  button('Deselect',clear)
+ button('Cut',()=>sel?commit('Cut'):status('Select an area first'))
+ fold('More options',()=>{
  input('Tolerance','range',cfg.tolerance,v=>{
  cfg.tolerance=v
  if(sel?.kind==='Wand'){sel.runs=flood(layers[layer],...sel.pts[0],v);drawSelection()}
  },0,255)
  toggle('Invert','invert');range('Feather','blur',0,40)
  range('Edge width','edge',1,48)
- for(const name of ['Outline','Cut'])button(name,()=>sel?commit(name):status('Select an area first'))
+ button('Outline',()=>sel?commit('Outline'):status('Select an area first'))
  button('Save cutout',()=>{
  if(!sel)return status('Select an area first')
  const cut=clipped(layers[layer].canvas,maskFor(sel)),rect=bounds(cut)
  if(!rect)return status('No paint selected on this layer')
  const c=makeCanvas(rect[2],rect[3]);surface(c).drawImage(cut,-rect[0],-rect[1]);download(c,'png')
  })
- text('Choose a tool and drag on the paper. The wand samples connected pixels on the current layer. Use the selection in Transform, Fills, Lettering or Effects. Freehand strokes stay unrestricted.')
+ })
+ }
+ // Settings most people never need fold away, and stay open once opened.
+ const unfolded={}
+ function fold(title,build){
+ const more=mount('details');more.innerHTML='<summary>'+title+'</summary>';more.open=unfolded[title]
+ const body=document.createElement('div');body.className='studioBody';more.append(body)
+ more.ontoggle=()=>unfolded[title]=more.open
+ const before=panel.childElementCount
+ build()
+ body.append(...[...panel.children].slice(before))
  }
  function transformPanel(){
+ lead(sel?'Drag the area you selected.':'Drag on the paper to move everything on this layer. To move one part, use Select first.')
+ const now=change=>{Object.assign(cfg,still,change);commit('Transform')}
+ button('Bigger',()=>now({scaleX:115,scaleY:115}));button('Smaller',()=>now({scaleX:87,scaleY:87}))
+ button('Turn left',()=>now({rotation:-15}));button('Turn right',()=>now({rotation:15}))
+ button('Flip',()=>now({flipX:true}));button('Copy',()=>now({keep:true,dx:60,dy:60}))
+ button('Centre',()=>{
+ const rect=bounds(clipped(layers[layer].canvas,maskFor(sel)))
+ if(!rect)return status('Nothing to move on this layer')
+ now({dx:Math.round(600-rect[0]-rect[2]/2),dy:Math.round(450-rect[1]-rect[3]/2)})
+ })
+ if(sel)button('Deselect',()=>{clear();show(11)})
+ fold('Exact sizes',()=>{
  range('Move X','dx',-1200,1200,5);range('Move Y','dy',-900,900,5)
  range('Width %','scaleX',5,300);range('Height %','scaleY',5,300)
  range('Rotate','rotation',-180,180);range('Skew','skew',-65,65)
- toggle('Reflect across','flipX');toggle('Reflect down','flipY');toggle('Keep original','keep')
+ toggle('Flip across','flipX');toggle('Flip down','flipY');toggle('Keep original','keep')
  range('Copies','copies',1,16)
- button('Centre artwork',()=>{
- const rect=bounds(clipped(layers[layer].canvas,maskFor(sel)))
- if(!rect)return status('No paint here')
- cfg.dx=Math.round(600-rect[0]-rect[2]/2);cfg.dy=Math.round(450-rect[1]-rect[3]/2);show(tab)
+ preview('Transform','Apply changes')
  })
- button('Reset transform',()=>{Object.assign(cfg,{dx:0,dy:0,scaleX:100,scaleY:100,rotation:0,skew:0,flipX:false,flipY:false,keep:false,copies:1});show(tab)})
- preview('Transform')
  }
  function secondary(){input('Second colour','color',cfg.other,v=>{cfg.other=v;updatePreview()})}
- function fillPanel(f){
- if(f!==undefined)cfg.type=fills[f===4?1:f>4?f-1:f]
- dropdown('Fill style','type',fills);secondary();range('Direction','angle',-180,180);range('Midpoint','mid',1,99)
- range('Tile size','spacing',4,160);preview('Fill')
+ function fillPanel(){
+ lead(sel?'Tap the paper to fill the area you selected.':'Pick a colour, then tap inside a shape on the paper.')
+ chips('Fill style',fills,cfg.type,v=>{cfg.type=v;show(12)})
+ if(cfg.type!=='Solid'){secondary();range('Direction','angle',-180,180);range('Midpoint','mid',1,99);range('Pattern size','spacing',4,160)}
+ button(sel?'Fill the area':'Fill the whole layer',()=>commit('Fill'))
+ if(sel)button('Deselect',()=>{clear();show(12)})
  }
- function labPanel(f){
+ function labPanel(){
  const labTips=['Off','Airbrush','Rake','Ribbon','Splatter']
- if(f>0&&f<5)lab.tip=labTips[f]
- menu('Custom tip',labTips,lab.tip,v=>{lab.tip=v;hint()})
+ chips('Custom tip',labTips,lab.tip,v=>{lab.tip=v;hint()})
  range('Spacing %','spacing',2,140,1,lab);range('Scatter %','scatter',0,120,1,lab)
  range('Size variation','random',0,95,1,lab);range('Hue jitter','hue',0,180,1,lab)
  range('Pressure curve','curve',20,300,5,lab)
@@ -372,20 +463,22 @@ const atelierPlus=(()=>{
  text('Custom tips replace the current brush until you choose a standard tool. Use Size, Pressure and colour above. Presets remember the tip, size and colour.')
  }
  function typePanel(){
+ lead('Type your words, then tap the paper where you want them.')
  const words=mount('textarea');words.setAttribute('aria-label','Lettering');words.value=cfg.words;words.maxLength=800
  words.oninput=()=>{cfg.words=words.value;updatePreview()}
  dropdown('Font','font',['Georgia','Arial','Courier New','Trebuchet MS','Verdana','serif','cursive'])
- range('Font size','size',10,270);range('Letter spacing','tracking',-4,50)
+ range('Font size','size',10,270);toggle('Speech balloon','balloon')
+ fold('More options',()=>{
+ range('Letter spacing','tracking',-4,50)
  range('Line spacing %','leading',70,220);dropdown('Align','align',['Left','Center','Right'])
  range('Text angle','tilt',-180,180);range('Outline','outline',0,22)
- toggle('Shadow','shadow');toggle('Speech balloon','balloon');secondary()
- button('Place on paper',()=>{mode='Place text';hint()})
- preview('Lettering')
+ toggle('Shadow','shadow');secondary()
+ preview('Lettering','Add text')
+ })
  }
- function effectPanel(f){
- if(f!==undefined)cfg.effect=effects[f]
- dropdown('Adjustment','effect',effects);range('Amount','amount',0,100)
- secondary();preview('Effect')
+ function effectPanel(){
+ pickOne('Adjustment','effect',effects);range('Amount','amount',0,100)
+ secondary();preview('Effect','Apply effect')
  }
  let frameIndex=0,onion=0,ping=false,playing=false,removed=null
  const onionImg=document.createElement('img')
@@ -547,9 +640,9 @@ const atelierPlus=(()=>{
  for(const [k,label,choices] of [['kind','Course',['All lessons','Paint','Learn','Explore']],['progress','Progress',['Any progress','Not started','In progress','Finished','Bookmarks','Review']],['length','Length',['All lengths','Under 12','12 to 20','Over 20']]])menu(label,choices,filters[k],v=>change(k,v))
  panel.append(results);refresh()
  }
- function exercises(f){
- const names=extraSections[8][1].split('|')
- let j=f??0,phase=0,drawing=false
+ function exercises(){
+ const names=['Straight line','Circle','Parallel lines','Waves','Spiral','Right angles','Petals','Figure of eight','Zigzag','Rays']
+ let j=0,phase=0,drawing=false
  const wrap=mount('div');wrap.className='exerciseBox'
  const canvas=makeCanvas(780,380),target=makeCanvas(780,380),marks=makeCanvas(780,380)
  const g=surface(canvas),t=surface(target),m=surface(marks)
@@ -699,20 +792,21 @@ const atelierPlus=(()=>{
  function exit(){
  stopPlayback();clearTimeout(previewTimer);mode='';overlay.hidden=true;hint()
  }
- function open(index,f){
- tab=index
+ function open(index){
+ tab=index;mode=tabMode[index]||''
  overlay.hidden=![10,11,12,14,15].includes(index)
- ;[selectPanel,transformPanel,fillPanel,labPanel,typePanel,effectPanel,flipbook,planner,exercises,portfolio][tab-10](f)
+ ;[selectPanel,transformPanel,fillPanel,labPanel,typePanel,effectPanel,flipbook,planner,exercises,portfolio][tab-10]()
  hint()
  }
  function standard(){
  lab.tip='Off'
  const selected=panel.querySelector('[aria-label="Custom tip"]')
- if(selected)selected.value='Off'
+ selected?.set('Off')
  hint()
  }
- for(const b of document.querySelectorAll('[data-tool]'))b.addEventListener('click',standard)
- return {open,exit,standard,pointerStart,updatePreview,prepare(mark){
+ // Picking up a brush means you want to draw, so put Move, Fill, Text or Select away.
+ for(const b of document.querySelectorAll('[data-tool]'))b.addEventListener('click',()=>{standard();if(mode)close()})
+ return {open,exit,standard,pointerStart,drop,taps:()=>['Fill','Text','Wand'].includes(mode)&&!$('.studioPanel').hidden,updatePreview,prepare(mark){
  if(lab.tip!=='Off'&&!['Eraser','Lift','Blend','Mop'].includes(mark.brush)){mark.custom={...lab};mark.brush=lab.tip}
  }}
  }

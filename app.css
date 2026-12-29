@@ -165,14 +165,13 @@ aside painted-study{margin:12px 0;border-radius:10px}
 .mixModes{gap:4px}
 }
 .studioBrand,.studioBar,.studioBody,.studioSwatches,.studioChecks{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.studioBrand button{font-size:12px;color:#814125;background:#f5e7d2;border:0;min-height:30px;border-radius:20px}
 .studioBrand{gap:12px}
 .studioBar{margin:8px 0;color:#596470;font-size:12px}
 .studioBar button,.studioPanel button,.studioPanel select{padding:6px 10px;font-size:13px;min-height:34px}
 #studioClock{margin-left:auto;color:#994727;font-size:16px}
 .studioPanel{background:#f5f4ee;padding:10px;border:1px solid #d9ddd7;border-radius:14px;margin:8px 0}
 .studioHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.studioHead label{font-weight:650;flex:1}
+.studioHead h3{font:650 15px/1.2 system-ui;flex:1}
 .studioHead button{white-space:nowrap}
 .studioBody{font-size:13px;gap:8px 12px}
 .studioBody p{margin:2px 0;flex-basis:100%;max-width:none;color:#526675}
@@ -180,7 +179,6 @@ aside painted-study{margin:12px 0;border-radius:10px}
 .studioBody input:not([type=checkbox]),.studioBody textarea,.collectionFilters input,.studioIndex input[type=search]{max-width:100%;min-width:0;padding:6px;border-radius:8px;border:1px solid #c9cfcd}
 .studioBody textarea{width:100%;min-height:80px;font:15px system-ui}
 .studioBody input[type=color]{padding:0}
-.studioBody .studioHint{color:#844929;font-weight:650}
 .studioSwatches button{min-height:29px;width:29px}
 .studioChecks{width:100%}
 .studioChecks canvas{width:40%;height:auto}
@@ -193,7 +191,8 @@ aside painted-study{margin:12px 0;border-radius:10px}
 .indexGrid article{display:block;background:white;border-radius:12px;padding:12px;margin:0}
 .indexGrid button{text-align:left;display:block;width:100%;border:none;border-radius:4px;padding:5px;min-height:28px;font-weight:500}
 .indexGrid button:hover{background:#edf3f2}
-.studioViewport.magnified{overflow:auto;max-height:70vh}
+/* The frame keeps its size while the paper grows inside it, so the page never jumps. */
+.studioViewport.magnified{overflow:auto;aspect-ratio:4/3;overscroll-behavior:contain}
 #markPreview{opacity:.9}
 #studioGuides,#photoOverlay,.paper:after{position:absolute;inset:0;pointer-events:none}
 #photoOverlay canvas{width:100%}
@@ -244,7 +243,6 @@ aside painted-study{margin:12px 0;border-radius:10px}
 .brushDock .tools{margin-bottom:8px}
 /* The paper stays close by. Finer brush controls open on request. */
 .toolbox:not(.showSettings) :is(#shade,#lamp,#tip,#checkPen,#oilPanel>.tools:first-child){display:none}
-main:has(.work) .studioBrand button{display:none}
 .showLayer,.showLayer>*{position:absolute;inset:0}
 .showLayer{overflow:hidden}
 .showLayer canvas{width:100%;height:100%;filter:drop-shadow(0 0 1px white)}
@@ -281,6 +279,9 @@ aside{scroll-margin-top:10px}
  .work .studioViewport{grid-column:1;grid-row:1;align-self:start}
  .work .quietCue{grid-column:1/-1;grid-row:2}
  .studioViewport,.work:has(aside) .studioViewport{width:min(100%,max(264px,calc(133dvh - 106px)))}
+ .studioLeft .work .desk{grid-template-columns:minmax(0,1fr) max(264px,calc(133dvh - 106px))}
+ .studioLeft .work .toolbox{grid-column:1}
+ .studioLeft .work .studioViewport{grid-column:2}
 }
 .brushDock{min-width:0}
 @media(min-width:960px) and (min-height:600px) and (orientation:landscape){
@@ -295,10 +296,9 @@ aside{scroll-margin-top:10px}
  .toolbox:not(.showSettings) #shade[hidden]{display:none}
  .toolbox:not(.showSettings) #tip{display:block}
  .toolbox:not(.showSettings) #lamp:not([hidden]){display:block}
- .toolbox:not(.showSettings) #checkPen{display:inline-block}
+ .toolbox:not(.showSettings) #checkPen#checkPen{display:inline-block}
  #brushSettings{display:none!important}
  .brushDock{order:1}
- .studioHead label{flex-basis:100%}
  .brushDock .tools{gap:5px}
  .brushDock button{padding:6px 8px;font-size:13px}
  #oilPanel .tools{gap:5px}
@@ -471,3 +471,14 @@ button{-webkit-tap-highlight-color:transparent}
 }
 @media(orientation:landscape) and (min-width:960px),(orientation:landscape) and (max-height:500px){.colourChart{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .studioBar .toolIcon{letter-spacing:-.02em}
+.toolChips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.toolChips button[aria-pressed=true]{background:#143951;color:#fff}
+.studioBody .toolSay{color:#143951;font-weight:650;font-size:14px}
+.moreGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:8px;width:100%}
+.studioPanel .moreGrid .toolIcon{display:grid;grid-template-columns:28px 1fr;column-gap:8px;align-items:center;justify-items:start;text-align:left;width:auto;min-height:52px;padding:8px 10px;font-size:13px;letter-spacing:0;background:#fff;border:1px solid #14395124;border-radius:10px}
+.moreGrid .toolIcon .ic{grid-row:span 2}
+.moreGrid small{font-size:12px;line-height:1.25;letter-spacing:0;text-transform:none;font-weight:400;color:#526675;white-space:normal}
+
+/* While a tool works on the paper, its button is lit and the brush is not. */
+.work:has(.studioBar :is([data-section='10'],[data-section='11'],[data-section='12'],[data-section='14'])[aria-pressed=true]) #pens .toolIcon.active{background:none;border-color:transparent}
+@media(max-width:600px){.moreGrid{grid-template-columns:1fr 1fr}}

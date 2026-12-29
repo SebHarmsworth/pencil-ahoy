@@ -1,16 +1,6 @@
 // Studio tools are optional. Pages without settings use the original renderer.
-const studioSections=[
- ['Drawing','Straightedge|Rectangle|Ellipse|Triangle|Five-point star|Regular polygon with adjustable sides|Arrow|Curved arc with adjustable bend|Dashed strokes|Freehand stabiliser'],
- ['Symmetry','Left and right mirror|Top and bottom mirror|Four-way mirror|Rotational symmetry|Kaleidoscope reflection|Pick a symmetry centre|Show symmetry axes|Equal width and height|Snap to 15 degrees|Stylus-only input'],
- ['Composition','Rule of thirds|Adjustable square grid|Golden sections|Corner diagonals|One-point perspective|Two-point perspective|Move the horizon|Move the vanishing point|Guide opacity|Pixel rulers'],
- ['Layers','Layer visibility|Lock a layer|Adjust layer opacity|Layer blend modes|Rename a layer|Reorder layers|Isolate one layer|Copy a layer as an editable page|Undoable layer clear|Paper colour'],
- ['Colour','Sample the canvas|Hex colour entry|Personal swatches|Recent stroke colours|Complementary pair|Analogous harmony|Triadic harmony|Tint ladder|Shade ladder|Light and dark contrast ratio'],
- ['Reference','Open a local photo|Paste an image|Zoom into a reference|Pan a zoomed photo|Mirror a reference|Desaturate a photo|Overlay the photo for tracing|Adjust photo opacity|Sample reference colour|Extract a photo palette'],
- ['View','Zoom and scroll|Flip the drawing view|Focus mode|Value check|Soft-focus check|High contrast check|Thumbnail preview|Brightness histogram|Paper texture preview|Left-handed layout'],
- ['Practice','Countdown timer|Pomodoro cycles|Break reminders|Daily drawing target|Current drawing streak|Activity calendar|Brush usage report|Original drawing prompts|Surprise lesson|Practice journal'],
- ['Collection','Name a page|Artist notes|Tag a sketch|Favourite pages|Find titles, notes or tags|Filter by brush|Filter by completion|Sort by name, date or stroke count|Duplicate an editable page|Archive and restore'],
- ['Output','Transparent PNG|Export one layer|JPEG for sharing|WebP compression control|Copy image to clipboard|Print sheet|Signature on exports|Mount and border|Replay your drawing|Scrub stroke history']
-]
+// Tool panels in order. The first ten are drawn here, the rest in studio-plus.js.
+const studioSections=['Shapes','Mirror','Grid','Layers','Colours','Photo','Zoom','Practice timer','Name and notes','Save and print','Select','Move','Fill','Special brushes','Text','Effects','Flipbook','Lesson planner','Line exercises','Versions and gallery']
 const studioStorage={
  get(k,defaultValue){try{return JSON.parse(localStorage.getItem('atelier.'+k))??defaultValue}catch{return defaultValue}},
  put(k,v){try{localStorage.setItem('atelier.'+k,JSON.stringify(v))}catch{$('#status').textContent='Session only'}}
@@ -41,30 +31,25 @@ const workbench=(()=>{
  el.onchange=()=>action(el.value)
  return el
  }
+ // Every choice on show, one tap each.
+ function chips(label,choices,current,action,names={}){
+ const row=mount('div');row.className='toolChips';row.setAttribute('role','group');row.setAttribute('aria-label',label)
+ row.set=v=>{for(const b of row.children)b.setAttribute('aria-pressed',String(b.dataset.value===v))}
+ for(const v of choices){const b=smallButton(names[v]||v,()=>{row.set(v);action(v)});b.dataset.value=v;row.append(b)}
+ row.set(current)
+ return row
+ }
  const toggle=(label,key,action=update)=>input(label,'checkbox',s[key],v=>{s[key]=v;action()})
  const range=(label,key,min,max,step=1,action=update)=>input(label,'range',s[key],v=>{s[key]=v;action()},min,max,step)
  function init(d,ink){
  s=defaults();lastLock=s.stylus=penHere&&!studioStorage.get('fingers',false);section=-1;brushInk=ink;photo=null;exportOptions={caption:'',border:0,quality:88}
  meta=d.studio??={names:['Sketch','Ink','Colour'],order:[0,2,1],visible:[true,true,true],locked:[false,false,false],opacity:[100,100,100],blend:['Normal','Normal','Normal'],paper:'#fffdfa'}
- $('.paper').insertAdjacentHTML('beforebegin','<div class="studioBar"><button id="studioTools" aria-expanded="false"></button><span id="studioState"></span><span id="plusStatus"></span><b id="studioClock"></b><button id="leaveFocus" hidden>Exit focus</button></div><div class="studioPanel" hidden><div class="studioHead"><label>Tools for <select id="studioSection" aria-label="Tool section"></select></label><button id="studioList">Find a tool</button><button id="studioDone">Done</button></div><div class="studioBody"></div></div>')
+ $('.paper').insertAdjacentHTML('beforebegin','<div class="studioBar"><button id="studioTools" aria-expanded="false"></button><span id="studioState"></span><span id="plusStatus"></span><b id="studioClock"></b><button id="leaveFocus" hidden>Exit focus</button></div><div class="studioPanel" hidden><div class="studioHead"><h3 id="studioSection"></h3><button id="studioDone">Done</button></div><div class="studioBody"></div></div>')
  panel=$('.studioBody');tools=$('.studioPanel')
- const sections=$('#studioSection')
- for(const [n,label] of ['Essentials','More tools'].entries()){
- const group=document.createElement('optgroup');group.label=label
- studioSections.forEach(([name],k)=>{if((k<10?0:1)===n)group.append(new Option(name,k))})
- sections.append(group)
- }
- sections.onchange=()=>show(+sections.value)
  const closeTools=()=>{tools.hidden=true;plus.exit();markStrip()}
- const onStrip=k=>stripTools.some(([n])=>n===k)
- let lastMore=7
- $('#studioTools').onclick=()=>{
- if(!onStrip(section)&&section>=0)lastMore=section
- if(!tools.hidden&&!onStrip(section))closeTools()
- else show(lastMore)
- }
+ // More goes back to its list from any tool inside it, then closes.
+ $('#studioTools').onclick=()=>!tools.hidden&&section===-2?closeTools():moreMenu()
  $('#studioDone').onclick=closeTools
- $('#studioList').onclick=directory
  $('#leaveFocus').onclick=()=>{s.focus=false;update();show(6)}
  const desk=$('.desk'),bar=$('.studioBar')
  // Everything used while drawing lives in one box: actions, brushes and colours, then any open tool.
@@ -110,7 +95,15 @@ const workbench=(()=>{
  const paper=$('.paper'),viewport=document.createElement('div')
  viewport.className='studioViewport';paper.before(viewport);viewport.append(paper)
  paper.insertAdjacentHTML('beforeend','<div id="photoOverlay"></div><div id="studioGuides"></div>')
- plus=atelierPlus.create({panel,button,text,input,menu,mount,show,point,ink,download,savePage:persist})
+ plus=atelierPlus.create({panel,button,text,input,menu,chips,close:closeTools,mount,show,point,ink,download,savePage:persist})
+ pinchPaper(viewport,paper,{
+ zoom:()=>s.zoom,
+ setZoom(z){s.zoom=z;sizePaper()},
+ done(){s.zoom=Math.round(s.zoom);update();$('#status').textContent=s.zoom>100?'Zoom '+s.zoom+'%':'Whole page';if(section===6&&!tools.hidden)show(6)},
+ waits:()=>!s.stylus&&(!!s.pick||plus.taps()),
+ tap:block,
+ drop:early=>plus.drop(early)&&api.dropTouch(early)
+ })
  const layerMenu=$('.layerPick select')
  meta.names.forEach((v,k)=>layerMenu.options[k].textContent=v)
  layerMenu.addEventListener('change',()=>{if(s.solo!==null){s.solo=layer;composite()}if(section===3)show(3);if(section===9)show(9);if(section>=10&&section<=15)show(section);update()})
@@ -126,79 +119,41 @@ const workbench=(()=>{
  cancelAnimationFrame(frame)
  clearInterval(timer)
  }
- function directory(){
- const dlg=document.createElement('dialog')
- dlg.className='studioIndex'
- dlg.innerHTML='<div class="row"><h2>Find a tool</h2><button>Close</button></div><input type="search" aria-label="Find a studio feature" placeholder="Search features"><p>Choose a feature to open its tools'+(page==='Drawing'?'.':' in a new drawing.')+'</p><div class="indexGrid"></div>'
- dlg.querySelector('button').onclick=()=>dlg.close()
- const search=dlg.querySelector('input'),grid=dlg.querySelector('.indexGrid')
- const banks=document.createElement('div')
- banks.className='studioBanks'
- let bank=-1
- for(const [n,name] of ['All','Essentials','More tools'].entries()){
- const b=smallButton(name,()=>{bank=n-1;list()})
- banks.append(b)
+ // Everything that is not on the strip, as buttons that open the tool itself.
+ function moreMenu(){
+ plus.exit();section=-2;tools.hidden=false;panel.replaceChildren();preview=null;s.pick=''
+ $('#studioSection').textContent='More tools'
+ const grid=mount('div');grid.className='moreGrid'
+ for(const [k,icon,about] of moreTools){
+ const b=toolIcons.dress(smallButton('',()=>show(k)),icon,studioSections[k]),note=document.createElement('small')
+ note.textContent=about;b.append(note);b.dataset.open=k;grid.append(b)
  }
- search.after(banks)
- function list(){
- grid.replaceChildren()
- ;[...banks.children].forEach((b,j)=>b.classList.toggle('active',j===bank+1))
- studioSections.forEach(([name,items],k)=>{
- if(bank!==-1&&Math.floor(k/10)!==bank)return
- const group=document.createElement('article')
- const h=document.createElement('h3');h.textContent=name;group.append(h)
- items.split('|').forEach((v,j)=>{
- const line=v
- if(!(name+' '+line).toLowerCase().includes(search.value.toLowerCase().trim()))return
- group.append(smallButton(line,()=>{
- dlg.close()
- if(k===8&&j>=4&&j<=7){go('Sketchbook');$('.collectionFilters input')?.focus();return}
- if(page!=='Drawing')go('Create')
- show(k,j)
- tools.scrollIntoView({block:'nearest'})
- }))
- })
- if(group.childElementCount>1)grid.append(group)
- })
- if(!grid.childElementCount)grid.textContent='No matching features'
+ update()
  }
- list();search.oninput=list
- dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();if(!matchMedia('(pointer:coarse)').matches)search.focus()
- }
- function show(k,feature){
+ function show(k){
  plus.exit()
  section=k;tools.hidden=false;panel.replaceChildren();preview=null
  s.pick=''
- $('#studioSection').value=k;markStrip()
- if(feature!==undefined){
- text(studioSections[k][1].split('|')[feature]).className='studioHint'
- if(k===6&&feature>=3&&feature<=5)s.look=['Value','Soft focus','Contrast'][feature-3]
- if(k===2&&[6,7].includes(feature))s.guide='One point'
- if(k===1&&feature===5)s.pick='centre'
- if(k===4&&feature===0)s.pick='colour'
- }
- const quick=(key,choices)=>{if(feature!==undefined&&choices[feature])s[key]=choices[feature]}
- if(k>=10)plus.open(k,feature)
+ $('#studioSection').textContent=studioSections[k];markStrip()
+ if(k>=10)plus.open(k)
  else if(k===0){
  const shapes=['Straightedge','Rectangle','Ellipse','Triangle','Star','Polygon','Arrow','Arc']
- quick('shape',shapes)
- menu('Mark',['Freehand',...shapes],s.shape,v=>{s.shape=v;show(0)})
+ text('Pick a shape, then drag on the paper.')
+ chips('Mark',['Freehand',...shapes],s.shape,v=>{s.shape=v;show(0)},{Freehand:'No shape',Straightedge:'Line',Ellipse:'Oval',Arc:'Curve'})
  if(s.shape==='Polygon')range('Sides','sides',3,12)
  if(s.shape==='Arc')range('Bend','bend',-100,100)
- toggle('Dashes','dash');range('Stabiliser','smooth',0,90,5)
+ toggle('Dashes','dash');range('Steady hand','smooth',0,90,5)
  button('Reset marks',()=>{Object.assign(s,{shape:'Freehand',dash:false,smooth:0});show(0)})
- text('Drag from the first point to the last. The stabiliser smooths freehand marks.')
  }else if(k===1){
  const modes=['Left and right','Top and bottom','Four-way','Rotation','Kaleidoscope']
- quick('mirror',modes)
- menu('Symmetry',['None',...modes],s.mirror,v=>{s.mirror=v;update()})
+ text('Pick a mirror, then draw. Your marks repeat on the other side.')
+ chips('Symmetry',['None',...modes],s.mirror,v=>{s.mirror=v;update()},{None:'Off','Top and bottom':'Top and bottom','Rotation':'Round in a circle'})
  range('Repeats','count',2,12)
  button('Set centre',()=>pick('centre'));button('Centre on paper',()=>{s.cx=600;s.cy=450;update()})
  toggle('Axes','axes');toggle('Equal sides','equal');toggle('15° snap','snap');toggle('Stylus only','stylus')
  }else if(k===2){
  const guides=['Thirds','Squares','Golden sections','Diagonals','One point','Two points']
- quick('guide',guides)
- menu('Guide',['None',...guides],s.guide,v=>{s.guide=v;update()})
+ chips('Guide',['None',...guides],s.guide,v=>{s.guide=v;update()},{None:'Off'})
  range('Grid size','spacing',25,300,5);range('Horizon','horizon',0,900,5)
  range('Vanishing point','vp',0,1200,5);range('Opacity','fade',5,100,5)
  toggle('Rulers','ruler')
@@ -215,7 +170,7 @@ const workbench=(()=>{
  listed||=k===open
  b.setAttribute('aria-pressed',String(k===open));b.classList.toggle('inUse',!!on[k])
  }
- $('#studioTools').setAttribute('aria-expanded',String(open>=0&&!listed))
+ $('#studioTools').setAttribute('aria-expanded',String(open!==-1&&!listed))
  }
  function pick(what){s.pick=s.pick===what?'':what;update()}
  // Once a pen has touched the paper, fingers and palms stop marking it.
@@ -228,12 +183,15 @@ const workbench=(()=>{
  $('#tip').textContent='Pen found. Your palm and fingers will not mark the paper. To draw with a finger again, use Check pen.'
  $('#status').textContent='Pen found · palm marks off'
  }
+ function sizePaper(){
+ $('.paper').style.width=s.zoom+'%'
+ $('.studioViewport').classList.toggle('magnified',s.zoom>100)
+ }
  function update(){
  if(!$('.paper'))return
  if(penHere&&s.stylus!==lastLock){lastLock=s.stylus;studioStorage.put('fingers',!s.stylus)}
- $('.paper').style.width=s.zoom+'%'
+ sizePaper()
  $('.paper').style.transform=s.flip?'scaleX(-1)':''
- $('.studioViewport').classList.toggle('magnified',s.zoom>100)
  $('.paper > canvas').style.filter={'Value':'grayscale(1)','Soft focus':'blur(4px)','Contrast':'contrast(1.8)'}[s.look]||''
  $('.paper').classList.toggle('linen',s.texture)
  document.body.classList.toggle('studioFocus',s.focus)
@@ -491,7 +449,8 @@ const workbench=(()=>{
  draw()
  }
  function viewPanel(){
- range('Zoom','zoom',100,350,10);toggle('Mirror view','flip');toggle('Focus','focus')
+ text('Pinch the paper with two fingers to zoom. Slide two fingers to move around it.')
+ range('Zoom','zoom',100,350,1);if(s.zoom>100)button('Whole page',()=>{s.zoom=100;show(6)});toggle('Mirror view','flip');toggle('Focus','focus')
  menu('Check',['Normal','Value','Soft focus','Contrast'],s.look,v=>{s.look=v;update()})
  toggle('Canvas weave','texture');toggle('Left-handed','left')
  preview=mount('div');preview.className='studioChecks'
@@ -670,7 +629,8 @@ const workbench=(()=>{
  button('Replay & scrub',replay)
  text('Signature and border apply to full-page exports here. Transparent PNG omits the border. Layer PNG includes only the selected layer.')
  }
- return {penSeen,standard:()=>plus?.standard(),prepare:mark=>plus.prepare(mark),colourChanged:()=>plus?.updatePreview(),init,leave,directory,block,move,drawGroup,compose,refresh,organise,record,
+ const api={dropTouch:()=>true,penSeen,standard:()=>plus?.standard(),prepare:mark=>plus.prepare(mark),colourChanged:()=>plus?.updatePreview(),init,leave,open:show,block,move,drawGroup,compose,refresh,organise,record,
  startClock(){clockEnd=breaks=nextBreak=0;rest=cycle=false;timer=setInterval(tick,1000)},
  canPaint:()=>!meta.locked[layer]&&meta.visible[layer]&&(s.solo===null||s.solo===layer)}
+ return api
 })()
